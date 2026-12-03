@@ -1,0 +1,1909 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="三维向量的标准基、新基坐标、二维正交投影与施密特正交化交互可视化。">
+  <title>三维向量与基变换实验室</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080d19;
+      --bg-soft: #0d1526;
+      --panel: rgba(16, 25, 43, 0.92);
+      --panel-strong: #121e33;
+      --line: rgba(166, 190, 230, 0.16);
+      --line-strong: rgba(166, 190, 230, 0.28);
+      --text: #edf4ff;
+      --muted: #91a5c4;
+      --faint: #607590;
+      --accent: #67e8f9;
+      --accent-strong: #22d3ee;
+      --warm: #fbbf24;
+      --danger: #fb7185;
+      --success: #86efac;
+      --font: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-width: 320px;
+      background: var(--bg);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: var(--font);
+      background:
+        radial-gradient(circle at 16% -10%, rgba(34, 211, 238, 0.16), transparent 34rem),
+        radial-gradient(circle at 92% 8%, rgba(139, 92, 246, 0.12), transparent 30rem),
+        linear-gradient(145deg, #080d19 0%, #091221 48%, #070b14 100%);
+    }
+
+    button,
+    textarea,
+    select {
+      font: inherit;
+    }
+
+    button,
+    select {
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    textarea:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      width: min(1480px, 100%);
+      margin: 0 auto;
+      padding: 24px clamp(16px, 3vw, 36px) 28px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 820px;
+      font-size: clamp(24px, 3vw, 38px);
+      font-weight: 600;
+      letter-spacing: -0.035em;
+      line-height: 1.14;
+    }
+
+    .subtitle {
+      max-width: 690px;
+      margin: 9px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+      min-height: 36px;
+      padding: 0 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(8, 13, 25, 0.64);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 12px rgba(134, 239, 172, 0.7);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(320px, 390px) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel,
+    .stage,
+    .flat-panel {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(16px);
+    }
+
+    .panel {
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      padding: 12px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(7, 12, 22, 0.44);
+    }
+
+    .tab-button {
+      min-height: 42px;
+      padding: 8px 10px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+
+    .tab-button:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    .tab-button.active {
+      border-color: rgba(103, 232, 249, 0.28);
+      color: #dffbff;
+      background: rgba(34, 211, 238, 0.12);
+    }
+
+    .tab-index {
+      margin-right: 6px;
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .control-body {
+      display: grid;
+      gap: 16px;
+      padding: 17px;
+    }
+
+    .tool-section {
+      display: grid;
+      gap: 8px;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .section-heading span {
+      color: var(--faint);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 400;
+      letter-spacing: 0.05em;
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      color: var(--text);
+      background: rgba(5, 10, 19, 0.76);
+    }
+
+    textarea {
+      min-height: 122px;
+      padding: 11px 12px;
+      resize: vertical;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    textarea.compact {
+      min-height: 102px;
+    }
+
+    select {
+      min-height: 42px;
+      padding: 0 10px;
+    }
+
+    .vector-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 5px 9px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .chip.active {
+      border-color: var(--line-strong);
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.055);
+    }
+
+    .chip-dot,
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: var(--chip-color, var(--accent));
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .primary-button,
+    .secondary-button,
+    .icon-button {
+      min-height: 40px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .primary-button {
+      flex: 1 1 150px;
+      border: 1px solid rgba(103, 232, 249, 0.5);
+      color: #04121b;
+      background: linear-gradient(135deg, #8af2ff, #34d9ef);
+      box-shadow: 0 8px 24px rgba(34, 211, 238, 0.18);
+    }
+
+    .primary-button:hover {
+      background: linear-gradient(135deg, #a9f7ff, #55e3f5);
+    }
+
+    .secondary-button,
+    .icon-button {
+      border: 1px solid var(--line-strong);
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .secondary-button:hover,
+    .icon-button:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .secondary-button {
+      padding: 0 13px;
+    }
+
+    .message {
+      display: none;
+      padding: 10px 12px;
+      border: 1px solid rgba(251, 113, 133, 0.28);
+      border-radius: 10px;
+      color: #fecdd3;
+      background: rgba(251, 113, 133, 0.09);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .message.visible {
+      display: block;
+    }
+
+    .results {
+      border-top: 1px solid var(--line);
+      padding: 16px 17px 18px;
+      background: rgba(7, 12, 22, 0.30);
+    }
+
+    .result-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 11px;
+    }
+
+    .result-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .result-kicker {
+      color: var(--faint);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .metric-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .metric {
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .metric-label {
+      display: block;
+      margin-bottom: 3px;
+      color: var(--faint);
+      font-size: 10px;
+    }
+
+    .metric-value {
+      display: block;
+      overflow: hidden;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .data-table th,
+    .data-table td {
+      padding: 7px 5px;
+      border-bottom: 1px solid var(--line);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .data-table th {
+      color: var(--faint);
+      font-family: var(--font);
+      font-size: 10px;
+      font-weight: 500;
+    }
+
+    .data-table th:first-child,
+    .data-table td:first-child {
+      text-align: left;
+    }
+
+    .data-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .formula {
+      margin-top: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.7;
+    }
+
+    .visual-column {
+      display: grid;
+      min-width: 0;
+      gap: 14px;
+    }
+
+    .stage {
+      position: relative;
+      min-height: 660px;
+      overflow: hidden;
+      border-radius: 20px;
+      background:
+        radial-gradient(circle at 52% 42%, rgba(31, 70, 112, 0.16), transparent 52%),
+        linear-gradient(180deg, rgba(10, 18, 32, 0.98), rgba(7, 12, 22, 0.98));
+    }
+
+    .stage::before {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      content: "";
+      opacity: 0.15;
+      background-image:
+        linear-gradient(rgba(145, 165, 196, 0.10) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(145, 165, 196, 0.10) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: linear-gradient(to bottom, black, transparent 88%);
+    }
+
+    #viz-canvas {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .stage-toolbar {
+      position: absolute;
+      z-index: 2;
+      top: 15px;
+      right: 15px;
+      left: 15px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 0 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: #d8e8ff;
+      background: rgba(7, 12, 22, 0.74);
+      font-size: 12px;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+    }
+
+    .mode-badge::before {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      content: "";
+      background: var(--accent);
+      box-shadow: 0 0 9px rgba(103, 232, 249, 0.7);
+    }
+
+    .icon-button {
+      min-width: 40px;
+      padding: 0 11px;
+      pointer-events: auto;
+    }
+
+    .legend {
+      position: absolute;
+      z-index: 2;
+      right: 15px;
+      bottom: 48px;
+      display: flex;
+      max-width: calc(100% - 30px);
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 7px 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      color: var(--muted);
+      background: rgba(7, 12, 22, 0.74);
+      font-size: 11px;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .view-hint {
+      position: absolute;
+      z-index: 2;
+      bottom: 15px;
+      left: 17px;
+      color: var(--faint);
+      font-family: var(--mono);
+      font-size: 10px;
+      pointer-events: none;
+    }
+
+    .flat-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(210px, 0.75fr);
+      gap: 14px;
+      padding: 14px;
+      border-radius: 17px;
+    }
+
+    .flat-plot-wrap {
+      position: relative;
+      height: 205px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(5, 10, 19, 0.64);
+    }
+
+    #flat-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .flat-copy {
+      align-self: center;
+      padding: 6px 8px;
+    }
+
+    .flat-copy h2 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .flat-copy p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 980px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+
+      .tabs {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .control-body {
+        align-content: start;
+      }
+
+      .results {
+        border-top: 0;
+        border-left: 1px solid var(--line);
+      }
+
+      .stage {
+        min-height: 580px;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .app-shell {
+        padding: 16px 12px 22px;
+      }
+
+      .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .status-pill {
+        display: none;
+      }
+
+      .panel {
+        display: block;
+      }
+
+      .tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .results {
+        border-top: 1px solid var(--line);
+        border-left: 0;
+      }
+
+      .stage {
+        min-height: 480px;
+        border-radius: 16px;
+      }
+
+      .flat-panel {
+        grid-template-columns: 1fr;
+      }
+
+      .flat-plot-wrap {
+        height: 220px;
+      }
+
+      .legend {
+        bottom: 43px;
+        justify-content: flex-start;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Linear Algebra · Interactive 3D</p>
+        <h1>三维向量与基变换实验室</h1>
+        <p class="subtitle">
+          编辑向量与基，观察同一几何对象在不同坐标系、二维子空间和正交基中的表达。
+        </p>
+      </div>
+      <div class="status-pill"><span class="status-dot"></span><span id="status-text">实时计算就绪</span></div>
+    </header>
+
+    <main class="workspace">
+      <aside class="panel" aria-label="参数与计算结果">
+        <div class="tabs" role="tablist" aria-label="选择矩阵功能">
+          <button class="tab-button active" type="button" role="tab" aria-selected="true" data-mode="standard">
+            <span class="tab-index">01</span>标准基
+          </button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-mode="basis">
+            <span class="tab-index">02</span>新基坐标
+          </button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-mode="projection">
+            <span class="tab-index">03</span>二维投影
+          </button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-mode="schmidt">
+            <span class="tab-index">04</span>施密特正交
+          </button>
+        </div>
+
+        <div class="control-body">
+          <section class="tool-section">
+            <label class="section-heading" for="vector-input">
+              三维向量组 <span>每行 x, y, z</span>
+            </label>
+            <p class="hint">修改后点击“更新可视化”。支持逗号、中文逗号或空格分隔。</p>
+            <textarea id="vector-input" spellcheck="false">3, 2, 1
+1, 3, 2
+-2, 1, 3</textarea>
+            <div class="vector-chips" id="vector-chips" aria-label="选择突出显示的向量"></div>
+          </section>
+
+          <section class="tool-section hidden" id="basis-controls">
+            <label class="section-heading" for="basis-input">
+              新基向量组 <span>每行一个基向量</span>
+            </label>
+            <p class="hint">三列分别构成基矩阵 B；程序通过解 Bc = x 得到新坐标。</p>
+            <textarea class="compact" id="basis-input" spellcheck="false">1, 1, 0
+1, 0, 1
+0, 1, 1</textarea>
+          </section>
+
+          <section class="tool-section hidden" id="projection-controls">
+            <label class="section-heading" for="plane-select">
+              投影子空间 <span>正交投影 P</span>
+            </label>
+            <select id="plane-select">
+              <option value="xy">xy 平面：span(e₁, e₂)</option>
+              <option value="xz">xz 平面：span(e₁, e₃)</option>
+              <option value="yz">yz 平面：span(e₂, e₃)</option>
+              <option value="custom">自定义平面：span(u, v)</option>
+            </select>
+            <div class="hidden" id="custom-plane-controls">
+              <label class="section-heading" for="plane-basis-input">
+                自定义平面基 <span>两行 u, v</span>
+              </label>
+              <textarea class="compact" id="plane-basis-input" spellcheck="false">1, 1, 0
+0, 1, 1</textarea>
+            </div>
+          </section>
+
+          <div class="actions">
+            <button class="primary-button" type="button" id="apply-button">更新可视化</button>
+            <button class="secondary-button" type="button" id="example-button">恢复示例</button>
+          </div>
+          <div class="message" id="error-message" role="alert"></div>
+        </div>
+
+        <section class="results" aria-live="polite">
+          <div class="result-title-row">
+            <h2 class="result-title" id="result-title">标准基坐标</h2>
+            <span class="result-kicker" id="result-kicker">E = (e₁, e₂, e₃)</span>
+          </div>
+          <div id="result-content"></div>
+        </section>
+      </aside>
+
+      <section class="visual-column" aria-label="三维可视化">
+        <div class="stage">
+          <canvas id="viz-canvas" role="img" aria-label="三维坐标系中的向量、基和投影平面"></canvas>
+          <div class="stage-toolbar">
+            <div class="mode-badge" id="mode-badge">标准正交基</div>
+            <button class="icon-button" type="button" id="reset-camera" title="重置视角">重置视角</button>
+          </div>
+          <div class="legend" id="legend" aria-label="视觉图例"></div>
+          <div class="view-hint">拖动旋转 · 滚轮缩放</div>
+        </div>
+
+        <section class="flat-panel hidden" id="flat-panel">
+          <div class="flat-plot-wrap">
+            <canvas id="flat-canvas" role="img" aria-label="投影后的二维坐标图"></canvas>
+          </div>
+          <div class="flat-copy">
+            <h2>降维后的二维坐标</h2>
+            <p>图中坐标为 (a, b) = (x·q₁, x·q₂)。三维向量先正交投影到平面，再由平面的标准正交基表示。</p>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const EPSILON = 1e-9;
+    const VECTOR_COLORS = ["#fb923c", "#22d3ee", "#a3e635", "#f472b6", "#c4b5fd", "#facc15"];
+    const BASIS_COLORS = ["#fbbf24", "#a78bfa", "#38bdf8"];
+    const AXIS_COLORS = ["#ff7070", "#58d68d", "#5aa9ff"];
+    const MODE_INFO = {
+      standard: {
+        badge: "标准正交基",
+        title: "标准基坐标",
+        kicker: "E = (e₁, e₂, e₃)",
+      },
+      basis: {
+        badge: "新基中的坐标",
+        title: "新基坐标",
+        kicker: "Bc = x",
+      },
+      projection: {
+        badge: "正交降维投影",
+        title: "二维投影坐标",
+        kicker: "P = Q Qᵀ",
+      },
+      schmidt: {
+        badge: "施密特正交基",
+        title: "标准正交基 Q",
+        kicker: "qᵢ · qⱼ = δᵢⱼ",
+      },
+    };
+
+    const SAMPLES = {
+      vectors: [[3, 2, 1], [1, 3, 2], [-2, 1, 3]],
+      basis: [[1, 1, 0], [1, 0, 1], [0, 1, 1]],
+      planeBasis: [[1, 1, 0], [0, 1, 1]],
+    };
+
+    const state = {
+      mode: "standard",
+      vectors: SAMPLES.vectors.map((vector) => [...vector]),
+      basis: SAMPLES.basis.map((vector) => [...vector]),
+      plane: "xy",
+      planeBasis: SAMPLES.planeBasis.map((vector) => [...vector]),
+      selected: 0,
+      camera: { yaw: -0.68, pitch: 0.37, zoom: 1 },
+    };
+
+    let currentModel = null;
+    let hasDragged = false;
+
+    const dom = {
+      vectorInput: document.getElementById("vector-input"),
+      basisInput: document.getElementById("basis-input"),
+      planeSelect: document.getElementById("plane-select"),
+      planeBasisInput: document.getElementById("plane-basis-input"),
+      basisControls: document.getElementById("basis-controls"),
+      projectionControls: document.getElementById("projection-controls"),
+      customPlaneControls: document.getElementById("custom-plane-controls"),
+      vectorChips: document.getElementById("vector-chips"),
+      applyButton: document.getElementById("apply-button"),
+      exampleButton: document.getElementById("example-button"),
+      errorMessage: document.getElementById("error-message"),
+      resultTitle: document.getElementById("result-title"),
+      resultKicker: document.getElementById("result-kicker"),
+      resultContent: document.getElementById("result-content"),
+      modeBadge: document.getElementById("mode-badge"),
+      statusText: document.getElementById("status-text"),
+      legend: document.getElementById("legend"),
+      vizCanvas: document.getElementById("viz-canvas"),
+      flatCanvas: document.getElementById("flat-canvas"),
+      flatPanel: document.getElementById("flat-panel"),
+      resetCamera: document.getElementById("reset-camera"),
+      tabs: Array.from(document.querySelectorAll(".tab-button")),
+    };
+
+    function add(a, b) {
+      return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    }
+
+    function subtract(a, b) {
+      return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    }
+
+    function scale(vector, scalar) {
+      return [vector[0] * scalar, vector[1] * scalar, vector[2] * scalar];
+    }
+
+    function dot(a, b) {
+      return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    function norm(vector) {
+      return Math.sqrt(dot(vector, vector));
+    }
+
+    function normalize(vector) {
+      const length = norm(vector);
+      if (length < EPSILON) return [0, 0, 0];
+      return scale(vector, 1 / length);
+    }
+
+    function determinantFromColumns(columns) {
+      const a = columns[0][0];
+      const b = columns[1][0];
+      const c = columns[2][0];
+      const d = columns[0][1];
+      const e = columns[1][1];
+      const f = columns[2][1];
+      const g = columns[0][2];
+      const h = columns[1][2];
+      const i = columns[2][2];
+      return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    }
+
+    function solveColumns(columns, rightHandSide) {
+      const matrix = [
+        [columns[0][0], columns[1][0], columns[2][0], rightHandSide[0]],
+        [columns[0][1], columns[1][1], columns[2][1], rightHandSide[1]],
+        [columns[0][2], columns[1][2], columns[2][2], rightHandSide[2]],
+      ];
+
+      for (let column = 0; column < 3; column += 1) {
+        let pivotRow = column;
+        for (let row = column + 1; row < 3; row += 1) {
+          if (Math.abs(matrix[row][column]) > Math.abs(matrix[pivotRow][column])) {
+            pivotRow = row;
+          }
+        }
+        if (Math.abs(matrix[pivotRow][column]) < 1e-10) {
+          throw new Error("基向量线性相关，无法构成三维空间的一组基。");
+        }
+        [matrix[column], matrix[pivotRow]] = [matrix[pivotRow], matrix[column]];
+
+        const pivot = matrix[column][column];
+        for (let index = column; index < 4; index += 1) {
+          matrix[column][index] /= pivot;
+        }
+
+        for (let row = 0; row < 3; row += 1) {
+          if (row === column) continue;
+          const factor = matrix[row][column];
+          for (let index = column; index < 4; index += 1) {
+            matrix[row][index] -= factor * matrix[column][index];
+          }
+        }
+      }
+      return [matrix[0][3], matrix[1][3], matrix[2][3]];
+    }
+
+    function gramSchmidt(vectors) {
+      const basis = [];
+      const statuses = [];
+      vectors.forEach((sourceVector, sourceIndex) => {
+        let residual = [...sourceVector];
+        const originalNorm = norm(sourceVector);
+        basis.forEach((basisVector) => {
+          residual = subtract(residual, scale(basisVector, dot(residual, basisVector)));
+        });
+        const residualNorm = norm(residual);
+        const threshold = EPSILON * Math.max(1, originalNorm);
+        const kept = residualNorm > threshold;
+        if (kept) {
+          basis.push(scale(residual, 1 / Math.max(residualNorm, EPSILON)));
+        }
+        statuses.push({
+          sourceIndex,
+          kept,
+          originalNorm,
+          residualNorm,
+        });
+      });
+      return { basis, statuses };
+    }
+
+    function planeBasisFromVectors(first, second) {
+      const q1 = normalize(first);
+      if (norm(q1) < EPSILON) {
+        throw new Error("投影平面的第一个方向向量不能是零向量。");
+      }
+      const residual = subtract(second, scale(q1, dot(second, q1)));
+      if (norm(residual) < EPSILON) {
+        throw new Error("两个平面方向向量线性相关，不能确定一个二维平面。");
+      }
+      return [q1, normalize(residual)];
+    }
+
+    function projectToPlane(vector, q1, q2) {
+      return add(scale(q1, dot(vector, q1)), scale(q2, dot(vector, q2)));
+    }
+
+    function parseNumberList(source, lineNumber) {
+      const parts = source.trim().split(/[\s,，]+/).filter(Boolean);
+      if (parts.length !== 3) {
+        throw new Error(`第 ${lineNumber} 行应包含 3 个数字。`);
+      }
+      const values = parts.map(Number);
+      if (values.some((value) => !Number.isFinite(value))) {
+        throw new Error(`第 ${lineNumber} 行包含无效数字。`);
+      }
+      return values;
+    }
+
+    function parseVectorGroup(source, { minimum = 1, maximum = 12, name = "向量组" } = {}) {
+      const lines = source
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      if (lines.length < minimum) {
+        throw new Error(`${name}至少需要 ${minimum} 行。`);
+      }
+      if (lines.length > maximum) {
+        throw new Error(`${name}最多支持 ${maximum} 行。`);
+      }
+      return lines.map((line, index) => parseNumberList(line, index + 1));
+    }
+
+    function formatNumber(value) {
+      if (Math.abs(value) < 1e-10) return "0";
+      const rounded = Math.round(value * 1000) / 1000;
+      return String(Object.is(rounded, -0) ? 0 : rounded);
+    }
+
+    function formatVector(vector, digits = 3) {
+      return `(${vector.map((value) => {
+        if (Math.abs(value) < 1e-10) return "0";
+        return Number(value.toFixed(digits)).toString();
+      }).join(", ")})`;
+    }
+
+    function vectorColor(index) {
+      return VECTOR_COLORS[index % VECTOR_COLORS.length];
+    }
+
+    function getPlaneVectors() {
+      if (state.plane === "xy") return [[1, 0, 0], [0, 1, 0]];
+      if (state.plane === "xz") return [[1, 0, 0], [0, 0, 1]];
+      if (state.plane === "yz") return [[0, 1, 0], [0, 0, 1]];
+      return state.planeBasis;
+    }
+
+    function getPlaneName() {
+      return {
+        xy: "xy 平面",
+        xz: "xz 平面",
+        yz: "yz 平面",
+        custom: "自定义平面",
+      }[state.plane];
+    }
+
+    function computeModel() {
+      const base = { vectors: state.vectors };
+      if (state.mode === "standard") {
+        return {
+          ...base,
+          selected: state.vectors[state.selected],
+        };
+      }
+
+      if (state.mode === "basis") {
+        const determinant = determinantFromColumns(state.basis);
+        if (Math.abs(determinant) < 1e-10) {
+          throw new Error("新基矩阵接近奇异，不能把坐标唯一地换算到该基。");
+        }
+        return {
+          ...base,
+          basis: state.basis,
+          determinant,
+          coordinates: state.vectors.map((vector) => solveColumns(state.basis, vector)),
+        };
+      }
+
+      if (state.mode === "projection") {
+        const [q1, q2] = planeBasisFromVectors(...getPlaneVectors());
+        const projected = state.vectors.map((vector) => projectToPlane(vector, q1, q2));
+        return {
+          ...base,
+          q1,
+          q2,
+          projected,
+          coordinates2d: state.vectors.map((vector) => [dot(vector, q1), dot(vector, q2)]),
+          planeName: getPlaneName(),
+        };
+      }
+
+      const { basis, statuses } = gramSchmidt(state.vectors);
+      return {
+        ...base,
+        basis,
+        statuses,
+      };
+    }
+    function fitCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(1, Math.round(rect.width));
+      const height = Math.max(1, Math.round(rect.height));
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      const targetWidth = Math.round(width * pixelRatio);
+      const targetHeight = Math.round(height * pixelRatio);
+      if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+      }
+      const context = canvas.getContext("2d");
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      context.clearRect(0, 0, width, height);
+      return { context, width, height };
+    }
+
+    function createView(width, height, radius) {
+      const scaleFactor = (Math.min(width, height) * 0.42 * state.camera.zoom) / radius;
+      const cosYaw = Math.cos(state.camera.yaw);
+      const sinYaw = Math.sin(state.camera.yaw);
+      const cosPitch = Math.cos(state.camera.pitch);
+      const sinPitch = Math.sin(state.camera.pitch);
+
+      function project(point) {
+        const x1 = cosYaw * point[0] + sinYaw * point[2];
+        const z1 = -sinYaw * point[0] + cosYaw * point[2];
+        const y1 = cosPitch * point[1] - sinPitch * z1;
+        const depth = sinPitch * point[1] + cosPitch * z1;
+        return {
+          x: width / 2 + x1 * scaleFactor,
+          y: height / 2 - y1 * scaleFactor,
+          depth,
+        };
+      }
+
+      return { project, width, height, radius, scaleFactor };
+    }
+
+    function withAlpha(hex, alpha) {
+      const normalized = hex.replace("#", "");
+      const value = Number.parseInt(normalized, 16);
+      const red = (value >> 16) & 255;
+      const green = (value >> 8) & 255;
+      const blue = value & 255;
+      return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+    }
+
+    function drawSegment(context, view, start, end, color, width = 1, dashed = false, alpha = 1) {
+      const first = view.project(start);
+      const second = view.project(end);
+      context.save();
+      context.globalAlpha = alpha;
+      context.strokeStyle = color;
+      context.lineWidth = width;
+      context.setLineDash(dashed ? [5, 5] : []);
+      context.beginPath();
+      context.moveTo(first.x, first.y);
+      context.lineTo(second.x, second.y);
+      context.stroke();
+      context.restore();
+    }
+
+    function drawTag(context, x, y, text, color, align = "left") {
+      context.save();
+      context.font = '500 11px "Cascadia Code", Consolas, monospace';
+      const metrics = context.measureText(text);
+      const paddingX = 6;
+      const width = metrics.width + paddingX * 2;
+      const height = 20;
+      let left = x;
+      if (align === "center") left = x - width / 2;
+      if (align === "right") left = x - width;
+      context.fillStyle = "rgba(7, 12, 22, 0.82)";
+      context.fillRect(left, y - height / 2, width, height);
+      context.fillStyle = color;
+      context.textAlign = "left";
+      context.textBaseline = "middle";
+      context.fillText(text, left + paddingX, y + 0.5);
+      context.restore();
+    }
+
+    function drawArrow(context, view, vector, color, options = {}) {
+      const {
+        width = 2.2,
+        alpha = 1,
+        dashed = false,
+        label = "",
+        labelOffset = 12,
+        glow = false,
+      } = options;
+      const origin = view.project([0, 0, 0]);
+      const tip = view.project(vector);
+
+      if (Math.hypot(tip.x - origin.x, tip.y - origin.y) < 2) return;
+
+      context.save();
+      context.globalAlpha = alpha;
+      context.strokeStyle = color;
+      context.fillStyle = color;
+      context.lineWidth = width;
+      context.lineCap = "round";
+      context.setLineDash(dashed ? [6, 6] : []);
+      if (glow) {
+        context.shadowColor = withAlpha(color, 0.52);
+        context.shadowBlur = 12;
+      }
+      context.beginPath();
+      context.moveTo(origin.x, origin.y);
+      context.lineTo(tip.x, tip.y);
+      context.stroke();
+      context.setLineDash([]);
+
+      const dx = tip.x - origin.x;
+      const dy = tip.y - origin.y;
+      const length = Math.hypot(dx, dy);
+      if (length > 10) {
+        const unitX = dx / length;
+        const unitY = dy / length;
+        const size = Math.min(12, Math.max(7, width * 3.5));
+        context.beginPath();
+        context.moveTo(tip.x, tip.y);
+        context.lineTo(
+          tip.x - unitX * size - unitY * size * 0.45,
+          tip.y - unitY * size + unitX * size * 0.45,
+        );
+        context.lineTo(
+          tip.x - unitX * size + unitY * size * 0.45,
+          tip.y - unitY * size - unitX * size * 0.45,
+        );
+        context.closePath();
+        context.fill();
+      }
+      context.restore();
+
+      if (label) {
+        const labelX = tip.x + labelOffset;
+        const labelY = tip.y - labelOffset;
+        drawTag(context, labelX, labelY, label, color);
+      }
+    }
+
+    function drawGridAndAxes(context, view) {
+      const radius = view.radius;
+      const divisions = 8;
+      context.save();
+      context.lineWidth = 1;
+      for (let index = 0; index <= divisions; index += 1) {
+        const coordinate = -radius + (2 * radius * index) / divisions;
+        drawSegment(
+          context,
+          view,
+          [-radius, coordinate, 0],
+          [radius, coordinate, 0],
+          "rgba(145, 165, 196, 0.09)",
+          1,
+        );
+        drawSegment(
+          context,
+          view,
+          [coordinate, -radius, 0],
+          [coordinate, radius, 0],
+          "rgba(145, 165, 196, 0.09)",
+          1,
+        );
+      }
+      context.restore();
+
+      drawSegment(context, view, [-radius, 0, 0], [radius, 0, 0], "rgba(255, 112, 112, 0.42)", 1.2);
+      drawSegment(context, view, [0, -radius, 0], [0, radius, 0], "rgba(88, 214, 141, 0.38)", 1.2);
+      drawSegment(context, view, [0, 0, -radius], [0, 0, radius], "rgba(90, 169, 255, 0.42)", 1.2);
+
+      const xEnd = view.project([radius, 0, 0]);
+      const yEnd = view.project([0, radius, 0]);
+      const zEnd = view.project([0, 0, radius]);
+      drawTag(context, xEnd.x + 8, xEnd.y, "x", AXIS_COLORS[0]);
+      drawTag(context, yEnd.x + 8, yEnd.y, "y", AXIS_COLORS[1]);
+      drawTag(context, zEnd.x + 8, zEnd.y, "z", AXIS_COLORS[2]);
+    }
+
+    function drawStandardBasis(context, view) {
+      drawArrow(context, view, [1.25, 0, 0], AXIS_COLORS[0], {
+        width: 2,
+        label: "e₁",
+        glow: true,
+      });
+      drawArrow(context, view, [0, 1.25, 0], AXIS_COLORS[1], {
+        width: 2,
+        label: "e₂",
+        glow: true,
+      });
+      drawArrow(context, view, [0, 0, 1.25], AXIS_COLORS[2], {
+        width: 2,
+        label: "e₃",
+        glow: true,
+      });
+    }
+
+    function drawPlane(context, view, q1, q2) {
+      const extent = Math.max(2.8, view.radius * 0.82);
+      const corners = [
+        add(scale(q1, -extent), scale(q2, -extent)),
+        add(scale(q1, extent), scale(q2, -extent)),
+        add(scale(q1, extent), scale(q2, extent)),
+        add(scale(q1, -extent), scale(q2, extent)),
+      ].map(view.project);
+
+      context.save();
+      context.beginPath();
+      context.moveTo(corners[0].x, corners[0].y);
+      corners.slice(1).forEach((corner) => context.lineTo(corner.x, corner.y));
+      context.closePath();
+      context.fillStyle = "rgba(34, 211, 238, 0.065)";
+      context.fill();
+      context.strokeStyle = "rgba(103, 232, 249, 0.28)";
+      context.lineWidth = 1;
+      context.stroke();
+      context.restore();
+
+      for (let step = -4; step <= 4; step += 1) {
+        const offset = (extent * step) / 4;
+        drawSegment(
+          context,
+          view,
+          add(scale(q1, -extent), scale(q2, offset)),
+          add(scale(q1, extent), scale(q2, offset)),
+          "rgba(103, 232, 249, 0.12)",
+          1,
+        );
+        drawSegment(
+          context,
+          view,
+          add(scale(q1, offset), scale(q2, -extent)),
+          add(scale(q1, offset), scale(q2, extent)),
+          "rgba(103, 232, 249, 0.12)",
+          1,
+        );
+      }
+
+      drawArrow(context, view, scale(q1, extent * 0.55), BASIS_COLORS[0], {
+        width: 1.5,
+        alpha: 0.8,
+        label: "q₁",
+      });
+      drawArrow(context, view, scale(q2, extent * 0.55), BASIS_COLORS[1], {
+        width: 1.5,
+        alpha: 0.8,
+        label: "q₂",
+      });
+    }
+
+    function modelRadius(model) {
+      const points = [...model.vectors];
+      if (model.basis) points.push(...model.basis);
+      if (model.q1) points.push(scale(model.q1, 3), scale(model.q2, 3));
+      return Math.max(3.6, ...points.map((point) => norm(point) * 1.12));
+    }
+
+    function renderStandard(context, view) {
+      drawGridAndAxes(context, view);
+      drawStandardBasis(context, view);
+      const selectedIndex = Math.min(state.selected, currentModel.vectors.length - 1);
+      const selectedVector = currentModel.vectors[selectedIndex];
+      const componentColor = vectorColor(selectedIndex);
+
+      drawSegment(context, view, selectedVector, [selectedVector[0], 0, 0], withAlpha(componentColor, 0.45), 1, true);
+      drawSegment(context, view, selectedVector, [0, selectedVector[1], 0], withAlpha(componentColor, 0.45), 1, true);
+      drawSegment(context, view, selectedVector, [0, 0, selectedVector[2]], withAlpha(componentColor, 0.45), 1, true);
+      drawSegment(context, view, [0, 0, 0], [selectedVector[0], 0, 0], withAlpha(componentColor, 0.28), 1, true);
+      drawSegment(context, view, [0, 0, 0], [0, selectedVector[1], 0], withAlpha(componentColor, 0.28), 1, true);
+      drawSegment(context, view, [0, 0, 0], [0, 0, selectedVector[2]], withAlpha(componentColor, 0.28), 1, true);
+
+      currentModel.vectors.forEach((vector, index) => {
+        const isSelected = index === selectedIndex;
+        drawArrow(context, view, vector, vectorColor(index), {
+          width: isSelected ? 3 : 1.7,
+          alpha: isSelected ? 1 : 0.42,
+          label: `v${toSubscript(index + 1)}`,
+          glow: isSelected,
+        });
+      });
+    }
+
+    function renderBasis(context, view) {
+      drawGridAndAxes(context, view);
+      currentModel.basis.forEach((vector, index) => {
+        drawArrow(context, view, vector, BASIS_COLORS[index], {
+          width: 2.6,
+          alpha: 0.92,
+          label: `b${toSubscript(index + 1)}`,
+          glow: true,
+        });
+      });
+
+      currentModel.vectors.forEach((vector, index) => {
+        drawArrow(context, view, vector, vectorColor(index), {
+          width: index === state.selected ? 2.7 : 1.7,
+          alpha: index === state.selected ? 1 : 0.56,
+          label: `v${toSubscript(index + 1)}`,
+          glow: index === state.selected,
+        });
+      });
+    }
+
+    function renderProjection(context, view) {
+      drawGridAndAxes(context, view);
+      drawPlane(context, view, currentModel.q1, currentModel.q2);
+
+      currentModel.vectors.forEach((vector, index) => {
+        const projection = currentModel.projected[index];
+        drawArrow(context, view, vector, vectorColor(index), {
+          width: 1.2,
+          alpha: 0.38,
+          dashed: true,
+          label: `v${toSubscript(index + 1)}`,
+        });
+        drawSegment(context, view, vector, projection, withAlpha(vectorColor(index), 0.38), 1, true);
+        drawArrow(context, view, projection, vectorColor(index), {
+          width: 2.4,
+          alpha: 0.95,
+          label: `Pv${toSubscript(index + 1)}`,
+          glow: true,
+        });
+      });
+    }
+
+    function renderSchmidt(context, view) {
+      drawGridAndAxes(context, view);
+      currentModel.vectors.forEach((vector, index) => {
+        drawArrow(context, view, vector, vectorColor(index), {
+          width: 1.2,
+          alpha: 0.30,
+          dashed: true,
+          label: `v${toSubscript(index + 1)}`,
+        });
+      });
+      currentModel.basis.forEach((vector, index) => {
+        drawArrow(context, view, scale(vector, 1.55), BASIS_COLORS[index % BASIS_COLORS.length], {
+          width: 3,
+          alpha: 1,
+          label: `q${toSubscript(index + 1)}`,
+          glow: true,
+        });
+      });
+    }
+
+    function render3D() {
+      const { context, width, height } = fitCanvas(dom.vizCanvas);
+      const radius = modelRadius(currentModel);
+      const view = createView(width, height, radius);
+
+      if (state.mode === "standard") renderStandard(context, view);
+      if (state.mode === "basis") renderBasis(context, view);
+      if (state.mode === "projection") renderProjection(context, view);
+      if (state.mode === "schmidt") renderSchmidt(context, view);
+
+      dom.vizCanvas.setAttribute(
+        "aria-label",
+        `${MODE_INFO[state.mode].badge}三维图，包含 ${currentModel.vectors.length} 个向量。`,
+      );
+    }
+
+    function renderFlatPlot() {
+      const { context, width, height } = fitCanvas(dom.flatCanvas);
+      const coordinates = currentModel.coordinates2d;
+      const maxCoordinate = Math.max(
+        2.4,
+        ...coordinates.flatMap((point) => [Math.abs(point[0]), Math.abs(point[1])]),
+      );
+      const pad = 38;
+      const plotSize = Math.min(width - pad * 2, height - pad * 2);
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const scaleFactor = (plotSize * 0.43) / maxCoordinate;
+
+      function mapPoint(point) {
+        return {
+          x: centerX + point[0] * scaleFactor,
+          y: centerY - point[1] * scaleFactor,
+        };
+      }
+
+      context.save();
+      context.strokeStyle = "rgba(145, 165, 196, 0.10)";
+      context.lineWidth = 1;
+      for (let step = -4; step <= 4; step += 1) {
+        const value = (maxCoordinate * step) / 4;
+        const vertical = mapPoint([value, 0]);
+        const horizontal = mapPoint([0, value]);
+        context.beginPath();
+        context.moveTo(vertical.x, pad);
+        context.lineTo(vertical.x, height - pad);
+        context.stroke();
+        context.beginPath();
+        context.moveTo(pad, horizontal.y);
+        context.lineTo(width - pad, horizontal.y);
+        context.stroke();
+      }
+      context.restore();
+
+      context.save();
+      context.strokeStyle = "rgba(103, 232, 249, 0.45)";
+      context.lineWidth = 1.2;
+      context.beginPath();
+      context.moveTo(pad, centerY);
+      context.lineTo(width - pad, centerY);
+      context.stroke();
+      context.beginPath();
+      context.moveTo(centerX, pad);
+      context.lineTo(centerX, height - pad);
+      context.stroke();
+      context.restore();
+
+      drawTag(context, width - 22, centerY, "a", BASIS_COLORS[0], "right");
+      drawTag(context, centerX + 14, pad, "b", BASIS_COLORS[1]);
+
+      coordinates.forEach((point, index) => {
+        const end = mapPoint(point);
+        context.save();
+        context.strokeStyle = vectorColor(index);
+        context.fillStyle = vectorColor(index);
+        context.lineWidth = 2.1;
+        context.lineCap = "round";
+        context.beginPath();
+        context.moveTo(centerX, centerY);
+        context.lineTo(end.x, end.y);
+        context.stroke();
+        context.beginPath();
+        context.arc(end.x, end.y, 3.4, 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+        drawTag(context, end.x + 8, end.y - 8, `c${toSubscript(index + 1)}`, vectorColor(index));
+      });
+    }
+
+    function toSubscript(number) {
+      const digits = "₀₁₂₃₄₅₆₇₈₉";
+      return String(number)
+        .split("")
+        .map((digit) => digits[Number(digit)] ?? digit)
+        .join("");
+    }
+
+    function setLegend(items) {
+      dom.legend.innerHTML = items
+        .map(
+          (item) => `
+            <span class="legend-item">
+              <span class="legend-dot" style="--chip-color:${item.color}"></span>
+              ${item.label}
+            </span>
+          `,
+        )
+        .join("");
+    }
+
+    function renderLegend() {
+      if (state.mode === "standard") {
+        setLegend([
+          { color: AXIS_COLORS[0], label: "标准基 e₁" },
+          { color: AXIS_COLORS[1], label: "标准基 e₂" },
+          { color: AXIS_COLORS[2], label: "标准基 e₃" },
+          { color: vectorColor(state.selected), label: "突出向量" },
+        ]);
+      } else if (state.mode === "basis") {
+        setLegend([
+          ...state.basis.map((_, index) => ({
+            color: BASIS_COLORS[index],
+            label: `新基 b${toSubscript(index + 1)}`,
+          })),
+          { color: VECTOR_COLORS[0], label: "原向量" },
+        ]);
+      } else if (state.mode === "projection") {
+        setLegend([
+          { color: BASIS_COLORS[0], label: "平面基 q₁" },
+          { color: BASIS_COLORS[1], label: "平面基 q₂" },
+          { color: VECTOR_COLORS[0], label: "实线：投影" },
+          { color: VECTOR_COLORS[0], label: "虚线：原向量" },
+        ]);
+      } else {
+        setLegend([
+          { color: BASIS_COLORS[0], label: "正交基 q₁" },
+          { color: BASIS_COLORS[1], label: "正交基 q₂" },
+          { color: BASIS_COLORS[2], label: "正交基 q₃（如有）" },
+          { color: VECTOR_COLORS[0], label: "虚线：原向量" },
+        ]);
+      }
+    }
+
+    function renderDetails() {
+      const info = MODE_INFO[state.mode];
+      dom.resultTitle.textContent = info.title;
+      dom.resultKicker.textContent = info.kicker;
+      dom.modeBadge.textContent = info.badge;
+      const selectedIndex = Math.min(state.selected, currentModel.vectors.length - 1);
+      const selectedVector = currentModel.vectors[selectedIndex];
+
+      if (state.mode === "standard") {
+        dom.resultContent.innerHTML = `
+          <div class="metric-row">
+            <div class="metric"><span class="metric-label">突出向量</span><span class="metric-value">v${toSubscript(selectedIndex + 1)}</span></div>
+            <div class="metric"><span class="metric-label">模长</span><span class="metric-value">${formatNumber(norm(selectedVector))}</span></div>
+            <div class="metric"><span class="metric-label">坐标和</span><span class="metric-value">${formatNumber(selectedVector.reduce((a, b) => a + b, 0))}</span></div>
+          </div>
+          <table class="data-table">
+            <thead><tr><th>分量</th><th>e₁</th><th>e₂</th><th>e₃</th></tr></thead>
+            <tbody><tr><td>坐标</td><td>${selectedVector.map(formatNumber).join("</td><td>")}</td></tr></tbody>
+          </table>
+          <div class="formula">x = ${formatVector(selectedVector)}<br>‖x‖ = √(x₁²+x₂²+x₃²)</div>
+        `;
+      } else if (state.mode === "basis") {
+        const coordinates = currentModel.coordinates[selectedIndex];
+        dom.resultContent.innerHTML = `
+          <div class="metric-row">
+            <div class="metric"><span class="metric-label">det(B)</span><span class="metric-value">${formatNumber(currentModel.determinant)}</span></div>
+            <div class="metric"><span class="metric-label">新坐标</span><span class="metric-value">v${toSubscript(selectedIndex + 1)}</span></div>
+            <div class="metric"><span class="metric-label">维度</span><span class="metric-value">3 → 3</span></div>
+          </div>
+          <table class="data-table">
+            <thead><tr><th>向量</th><th>b₁</th><th>b₂</th><th>b₃</th></tr></thead>
+            <tbody>
+              ${currentModel.coordinates.map((coordinate, index) => `
+                <tr><td>v${toSubscript(index + 1)}</td><td>${coordinate.map(formatNumber).join("</td><td>")}</td></tr>
+              `).join("")}
+            </tbody>
+          </table>
+          <div class="formula">Bc = ${formatVector(selectedVector)} → c = ${formatVector(coordinates)}</div>
+        `;
+      } else if (state.mode === "projection") {
+        const coordinate = currentModel.coordinates2d[selectedIndex];
+        dom.resultContent.innerHTML = `
+          <div class="metric-row">
+            <div class="metric"><span class="metric-label">子空间</span><span class="metric-value">${currentModel.planeName}</span></div>
+            <div class="metric"><span class="metric-label">二维坐标</span><span class="metric-value">(${formatNumber(coordinate[0])}, ${formatNumber(coordinate[1])})</span></div>
+            <div class="metric"><span class="metric-label">维度</span><span class="metric-value">3 → 2</span></div>
+          </div>
+          <table class="data-table">
+            <thead><tr><th>向量</th><th>a</th><th>b</th><th>投影点</th></tr></thead>
+            <tbody>
+              ${currentModel.coordinates2d.map((point, index) => `
+                <tr>
+                  <td>v${toSubscript(index + 1)}</td>
+                  <td>${formatNumber(point[0])}</td>
+                  <td>${formatNumber(point[1])}</td>
+                  <td>${formatVector(currentModel.projected[index])}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+          <div class="formula">Px = q₁(x·q₁) + q₂(x·q₂)</div>
+        `;
+      } else {
+        let orthogonalityError = 0;
+        currentModel.basis.forEach((first, row) => {
+          currentModel.basis.forEach((second, column) => {
+            const expected = row === column ? 1 : 0;
+            orthogonalityError = Math.max(
+              orthogonalityError,
+              Math.abs(dot(first, second) - expected),
+            );
+          });
+        });
+        dom.resultContent.innerHTML = `
+          <div class="metric-row">
+            <div class="metric"><span class="metric-label">独立基向量</span><span class="metric-value">${currentModel.basis.length} / ${currentModel.vectors.length}</span></div>
+            <div class="metric"><span class="metric-label">正交误差</span><span class="metric-value">${orthogonalityError.toExponential(1)}</span></div>
+            <div class="metric"><span class="metric-label">单位长度</span><span class="metric-value">1</span></div>
+          </div>
+          <table class="data-table">
+            <thead><tr><th>正交基</th><th>q₁</th><th>q₂</th><th>q₃</th></tr></thead>
+            <tbody>
+              ${currentModel.basis.map((basisVector, index) => `
+                <tr><td>q${toSubscript(index + 1)}</td><td>${basisVector.map(formatNumber).join("</td><td>")}</td></tr>
+              `).join("")}
+            </tbody>
+          </table>
+          <div class="formula">${currentModel.statuses.map((status) => `v${toSubscript(status.sourceIndex + 1)}: ${status.kept ? "保留" : "线性相关，跳过"}`).join(" · ")}</div>
+        `;
+      }
+    }
+
+    function renderChips() {
+      dom.vectorChips.innerHTML = state.vectors
+        .map(
+          (vector, index) => `
+            <button
+              type="button"
+              class="chip ${index === state.selected ? "active" : ""}"
+              data-vector-index="${index}"
+              aria-pressed="${index === state.selected}"
+            >
+              <span class="chip-dot" style="--chip-color:${vectorColor(index)}"></span>
+              v${toSubscript(index + 1)}
+            </button>
+          `,
+        )
+        .join("");
+    }
+
+    function renderAll() {
+      renderChips();
+      renderLegend();
+      renderDetails();
+      dom.flatPanel.classList.toggle("hidden", state.mode !== "projection");
+      render3D();
+      if (state.mode === "projection") {
+        requestAnimationFrame(renderFlatPlot);
+      }
+    }
+    function showError(message = "") {
+      dom.errorMessage.textContent = message;
+      dom.errorMessage.classList.toggle("visible", Boolean(message));
+      if (message) {
+        dom.statusText.textContent = "输入需要检查";
+      }
+    }
+
+    function applyInputs() {
+      try {
+        const vectors = parseVectorGroup(dom.vectorInput.value, {
+          minimum: 1,
+          maximum: 12,
+          name: "三维向量组",
+        });
+        let basis = state.basis;
+        let planeBasis = state.planeBasis;
+
+        if (state.mode === "basis") {
+          basis = parseVectorGroup(dom.basisInput.value, {
+            minimum: 3,
+            maximum: 3,
+            name: "新基向量组",
+          });
+        }
+
+        if (state.mode === "projection" && state.plane === "custom") {
+          planeBasis = parseVectorGroup(dom.planeBasisInput.value, {
+            minimum: 2,
+            maximum: 2,
+            name: "自定义平面基",
+          });
+        }
+
+        state.vectors = vectors;
+        state.basis = basis;
+        state.planeBasis = planeBasis;
+        state.selected = Math.min(state.selected, vectors.length - 1);
+        currentModel = computeModel();
+        showError("");
+        dom.statusText.textContent = state.mode === "projection" ? "已投影到二维子空间" : "计算完成";
+        renderAll();
+      } catch (error) {
+        showError(error instanceof Error ? error.message : String(error));
+      }
+    }
+
+    function switchMode(mode) {
+      state.mode = mode;
+      dom.tabs.forEach((tab) => {
+        const selected = tab.dataset.mode === mode;
+        tab.classList.toggle("active", selected);
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      });
+      dom.basisControls.classList.toggle("hidden", mode !== "basis");
+      dom.projectionControls.classList.toggle("hidden", mode !== "projection");
+      dom.customPlaneControls.classList.toggle(
+        "hidden",
+        state.plane !== "custom" || mode !== "projection",
+      );
+
+      try {
+        currentModel = computeModel();
+        showError("");
+        dom.statusText.textContent = "计算完成";
+        renderAll();
+      } catch (error) {
+        showError(error instanceof Error ? error.message : String(error));
+      }
+    }
+
+    function resetExample() {
+      state.vectors = SAMPLES.vectors.map((vector) => [...vector]);
+      state.basis = SAMPLES.basis.map((vector) => [...vector]);
+      state.plane = "xy";
+      state.planeBasis = SAMPLES.planeBasis.map((vector) => [...vector]);
+      state.selected = 0;
+      state.camera = { yaw: -0.68, pitch: 0.37, zoom: 1 };
+      dom.vectorInput.value = state.vectors.map((vector) => vector.join(", ")).join("\n");
+      dom.basisInput.value = state.basis.map((vector) => vector.join(", ")).join("\n");
+      dom.planeBasisInput.value = state.planeBasis.map((vector) => vector.join(", ")).join("\n");
+      dom.planeSelect.value = state.plane;
+      dom.customPlaneControls.classList.add("hidden");
+      applyInputs();
+    }
+
+    dom.tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => switchMode(tab.dataset.mode));
+      tab.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        event.preventDefault();
+        const direction = event.key === "ArrowRight" ? 1 : -1;
+        const nextIndex = (index + direction + dom.tabs.length) % dom.tabs.length;
+        dom.tabs[nextIndex].focus();
+        switchMode(dom.tabs[nextIndex].dataset.mode);
+      });
+    });
+
+    dom.applyButton.addEventListener("click", applyInputs);
+    dom.exampleButton.addEventListener("click", resetExample);
+
+    dom.planeSelect.addEventListener("change", () => {
+      state.plane = dom.planeSelect.value;
+      dom.customPlaneControls.classList.toggle(
+        "hidden",
+        state.plane !== "custom" || state.mode !== "projection",
+      );
+      if (state.mode === "projection") applyInputs();
+    });
+
+    dom.vectorChips.addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-vector-index]");
+      if (!chip) return;
+      state.selected = Number(chip.dataset.vectorIndex);
+      renderAll();
+    });
+
+    dom.resetCamera.addEventListener("click", () => {
+      state.camera = { yaw: -0.68, pitch: 0.37, zoom: 1 };
+      render3D();
+    });
+
+    let dragState = null;
+    dom.vizCanvas.addEventListener("pointerdown", (event) => {
+      dragState = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+      };
+      hasDragged = false;
+      dom.vizCanvas.setPointerCapture(event.pointerId);
+    });
+
+    dom.vizCanvas.addEventListener("pointermove", (event) => {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+      const deltaX = event.clientX - dragState.x;
+      const deltaY = event.clientY - dragState.y;
+      if (Math.abs(deltaX) + Math.abs(deltaY) > 1) hasDragged = true;
+      state.camera.yaw += deltaX * 0.009;
+      state.camera.pitch = Math.max(-1.25, Math.min(1.25, state.camera.pitch + deltaY * 0.009));
+      dragState.x = event.clientX;
+      dragState.y = event.clientY;
+      render3D();
+    });
+
+    function endDrag(event) {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+      if (dom.vizCanvas.hasPointerCapture(event.pointerId)) {
+        dom.vizCanvas.releasePointerCapture(event.pointerId);
+      }
+      dragState = null;
+    }
+
+    dom.vizCanvas.addEventListener("pointerup", endDrag);
+    dom.vizCanvas.addEventListener("pointercancel", endDrag);
+    dom.vizCanvas.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        const factor = Math.exp(-event.deltaY * 0.001);
+        state.camera.zoom = Math.max(0.55, Math.min(2.6, state.camera.zoom * factor));
+        render3D();
+      },
+      { passive: false },
+    );
+
+    let resizeFrame = 0;
+    function scheduleCanvasRender() {
+      if (resizeFrame) return;
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0;
+        if (!currentModel) return;
+        render3D();
+        if (state.mode === "projection") renderFlatPlot();
+      });
+    }
+
+    if ("ResizeObserver" in window) {
+      const observer = new ResizeObserver(scheduleCanvasRender);
+      observer.observe(dom.vizCanvas.parentElement);
+      observer.observe(dom.flatCanvas.parentElement);
+    } else {
+      window.addEventListener("resize", scheduleCanvasRender);
+    }
+
+    dom.vectorInput.value = state.vectors.map((vector) => vector.join(", ")).join("\n");
+    dom.basisInput.value = state.basis.map((vector) => vector.join(", ")).join("\n");
+    dom.planeBasisInput.value = state.planeBasis.map((vector) => vector.join(", ")).join("\n");
+    dom.planeSelect.value = state.plane;
+    currentModel = computeModel();
+    renderAll();
+  </script>
+</body>
+</html>
